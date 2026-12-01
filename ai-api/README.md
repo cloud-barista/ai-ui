@@ -1,6 +1,6 @@
 # AI-API (AI-MCMP 개방형 API Facade)
 
-BESP가 맡은 AI-API 저장소다. 컨소시엄 각 기관의 API를 표준 규격 하나로 묶어 내보내는 개방형 API Facade다(설계서 TM-AI-MCMP-02 4장). 이번 범위는 Facade와 기관별 어댑터까지이고, API Gateway(APISIX)와 인증·인가(Keycloak)는 다음 단계다.
+BESP가 맡은 AI-API다(`ai-ui` 저장소의 `ai-api/` 폴더). 컨소시엄 각 기관의 API를 표준 규격 하나로 묶어 내보내는 개방형 API Facade다(설계서 TM-AI-MCMP-02 4장). 이번 범위는 Facade와 기관별 어댑터까지이고, API Gateway(APISIX)와 인증·인가(Keycloak)는 다음 단계다.
 
 ```
 포털 BFF(AI-Web) · CLI · MCP · 외부 시스템 ─▶ AI-API :8081 ─▶ CB-Tumblebug :1323 (infra, ETRI)
@@ -37,6 +37,8 @@ BESP가 맡은 AI-API 저장소다. 컨소시엄 각 기관의 API를 표준 규
 
 ## 실행
 
+`ai-api/` 폴더에서 실행한다.
+
 ```bash
 cp .env.example .env && chmod 600 .env   # 처음 한 번
 make run                                 # mock 모드, :8081
@@ -58,14 +60,14 @@ make test
 
 ## 통합 VM 배포 (docker compose)
 
-`~/ai-api`에서 다른 기관처럼 docker compose로 띄운다. 컨테이너는 `host.docker.internal`로 같은 호스트의 Tumblebug(1323) · AI-App(8090)에 붙는다. AI-Web(`~/ai-web`)보다 먼저 띄운다.
+`ai-ui` 저장소를 한 번 받아 `~/ai-ui/ai-api`에서 다른 기관처럼 docker compose로 띄운다. 컨테이너는 `host.docker.internal`로 같은 호스트의 Tumblebug(1323) · AI-App(8090)에 붙는다. AI-Web(`~/ai-ui/ai-web`)보다 먼저 띄운다.
 
 ```bash
-cd ~ && git clone <ai-api 저장소 주소> ai-api                          # 처음 한 번 (~/ai-api는 비어 있어야 함)
-cd ~/ai-api && cp -n .env.example .env && chmod 600 .env && vi .env   # AIAPI_MODE=live, TB 계정
+cd ~ && git clone https://github.com/cloud-barista/ai-ui.git ai-ui     # 처음 한 번 (~/ai-ui는 비어 있어야 함, AI-Web과 같이 씀)
+cd ~/ai-ui/ai-api && cp -n .env.example .env && chmod 600 .env && vi .env   # AIAPI_MODE=live, TB 계정
 docker compose up -d --build && curl -s localhost:8081/v1/status      # make docker-up
 ```
 
-고친 것 반영은 `cd ~/ai-api && git pull && docker compose up -d --build`. `.env`만 바꿨으면 `docker compose up -d`로 컨테이너를 다시 만든다(`restart`는 바뀐 `.env`를 읽지 않는다).
+고친 것 반영은 `cd ~/ai-ui && git pull && cd ai-api && docker compose up -d --build`. AI-Web도 바뀌었으면 AI-API를 먼저 올린 뒤 AI-Web을 올린다. `.env`만 바꿨으면 `docker compose up -d`로 컨테이너를 다시 만든다(`restart`는 바뀐 `.env`를 읽지 않는다).
 
 AI-API에는 이번 단계에 인증이 없다. 보안 그룹에서 8081을 외부에 열지 않는다(AI-Web 컨테이너는 같은 호스트에서 붙는다).

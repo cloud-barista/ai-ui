@@ -21,7 +21,7 @@ cd ../ai-api && make run                   # AI-API, mock, :8081 (먼저)
 make run                                   # BFF, api 모드, :8080
 ```
 
-설정은 저장소 최상위의 `.env`에 둔다(docker compose도 같은 파일을 읽는다). `.env.example`을 복사해 채우고 git에 올리지 않는다. 기관 계정은 여기에 두지 않는다(AI-API의 `.env`). BFF는 기동할 때 작업 디렉터리의 `.env`를 읽고(`BFF_ENV_FILE`로 다른 파일 지정), 셸이나 배포 환경에 이미 있는 값이 파일보다 우선한다. 로그에는 읽은 키 이름만 남긴다.
+설정은 `ai-web/` 폴더의 `.env`에 둔다(docker compose도 같은 파일을 읽는다). `.env.example`을 복사해 채우고 git에 올리지 않는다. 기관 계정은 여기에 두지 않는다(AI-API의 `.env`). BFF는 기동할 때 작업 디렉터리의 `.env`를 읽고(`BFF_ENV_FILE`로 다른 파일 지정), 셸이나 배포 환경에 이미 있는 값이 파일보다 우선한다. 로그에는 읽은 키 이름만 남긴다.
 
 실데이터로 보려면 AI-API를 live로 띄운다(SSH 터널 1323 · 8090, `../ai-api/README.md`). BFF는 그대로 둔다.
 

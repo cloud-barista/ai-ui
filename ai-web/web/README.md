@@ -12,7 +12,7 @@ npm run build    # 타입 검사 + 번들 (dist/)
 npm run lint
 ```
 
-BFF를 먼저 띄운다(저장소 최상위에서 `make run`, 설명은 `../docs/bff.md`).
+BFF를 먼저 띄운다(`ai-web/` 폴더에서 `make run`, 설명은 `../docs/bff.md`).
 
 ## 화면
 
