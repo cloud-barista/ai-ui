@@ -9,7 +9,7 @@ import TaskSteps from '../components/TaskSteps'
 import AppConnect from '../components/AppConnect'
 import ServiceFoot from '../components/ServiceFoot'
 import { api, errorText } from '../api/client'
-import { PHASE_LABEL, STATUS_LABEL, overallBadge, statusBadge, taskLabel } from '../api/labels'
+import { PHASE_LABEL, STATUS_LABEL, overallBadge, statusBadge, taskLabel, taskService } from '../api/labels'
 import type { Layer, LayerKey, Service } from '../api/types'
 import { usePoll } from '../api/usePoll'
 
@@ -56,6 +56,12 @@ export default function ServicePage() {
   const svc = services.find((s) => s.id === id) ?? services[0]
 
   const task = usePoll(async () => (taskId ? (await api.task(taskId)).data : undefined), taskId ? 1500 : 0, [taskId])
+  // The task card belongs to the service the task ran on: another service's
+  // page does not show it. A service that a finished delete removed has no
+  // page left, so the deletion shows as a notice instead.
+  const svcTask = task.data && svc && task.data.serviceId === svc.id ? task.data : undefined
+  const deleted =
+    task.data?.kind === 'delete' && task.data.status === 'succeeded' && !services.some((s) => s.id === task.data?.serviceId) ? taskService(task.data) : undefined
   const logs = usePoll(async () => (svc ? (await api.logs(svc.id, 30)).data : []), 15000, [svc?.id])
   const svcTasks = usePoll(async () => (svc ? (await api.tasks(svc.id)).data : []), 4000, [svc?.id])
   const fakeSvc = !!svc && isFakeService(svc)
@@ -214,15 +220,21 @@ export default function ServicePage() {
         </section>
       )}
 
-      {task.data && (
+      {deleted && (
+        <Notice>
+          <b className="mono">{deleted}</b> 서비스를 삭제했습니다. GPU-VM까지 지워져 목록에서 빠졌습니다.
+        </Notice>
+      )}
+
+      {svcTask && (
         <section className="card sec" aria-label="진행 중인 작업" style={{ gap: 4 }} {...src('fake', '시뮬레이션')}>
           <div className="prog-head">
             <h2 className="h2" style={{ fontSize: 14 }}>
-              작업 · {taskLabel(task.data.kind)}
+              작업 · {taskLabel(svcTask.kind)}
             </h2>
-            <span className="cap">{task.data.status === 'running' ? '진행 중' : task.data.status === 'succeeded' ? '완료' : '실패'}</span>
+            <span className="cap">{svcTask.status === 'running' ? '진행 중' : svcTask.status === 'succeeded' ? '완료' : '실패'}</span>
           </div>
-          <TaskSteps task={task.data} />
+          <TaskSteps task={svcTask} />
         </section>
       )}
 
