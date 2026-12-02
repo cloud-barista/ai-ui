@@ -13,7 +13,7 @@ BESP가 맡은 AI-API다(`ai-ui` 저장소의 `ai-api/` 폴더). 컨소시엄 �
 | `internal/api/` | Facade 경로(`/v1/infra/*`, `/v1/app/*`), 표준 봉투, 오류 매핑, 비밀값 가리기 |
 | `internal/tumblebug/`, `internal/aiapp/` | 기관별 어댑터 (요청 변환, 응답 표준화, 오류 매핑) |
 | `internal/mock/`, `internal/fixtures/` | mock 모드: 통합 VM에서 받아 둔 응답과 쓰기 흉내(노드 생성, 배포 진행, 내리기) |
-| `api/openapi.yaml` | 경로 명세 |
+| `api/docs/swagger.yaml` | 경로 명세 (OpenAPI 3.0) |
 | `.env.example` | 설정 견본. 기관 계정은 AI-API에만 둔다 |
 
 ## 규격 (TM-02 4-2)
