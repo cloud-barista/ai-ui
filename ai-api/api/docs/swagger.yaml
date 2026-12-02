@@ -1,0 +1,295 @@
+openapi: 3.0.3
+info:
+  title: AI-MCMP AI-API (open API Facade)
+  version: v1
+  description: |
+    The consortium framework APIs behind one style (TM-AI-MCMP-02 4-2, 4-3).
+    Domains: infra (CB-Tumblebug, ETRI) and app (AI-App, Innogrid).
+    Every answer is the envelope {data, meta{traceId, mode, total?, limit?, offset?}, error{code, message, details?}}.
+    A request may send X-Trace-Id; it is kept and passed to the frameworks.
+    Authentication sits in front of this service (API Gateway) and is not part of this phase.
+    AIAPI_MODE sets the mode: mock (saved responses, writes simulated), live (frameworks, reads only),
+    live-write (frameworks, writes go out). meta.mode says mock or live; /v1/status actions says whether writes go out.
+    Writes (POST/DELETE that change state) answer 501 NOT_ENABLED under AIAPI_MODE=live.
+servers:
+  - url: http://localhost:8081
+tags:
+  - name: status
+    description: AI-API itself. Mode, whether writes go out, and whether the two frameworks answer.
+  - name: infra
+    description: GPU-VM nodes through CB-Tumblebug (ETRI). Connections, nodes, specs, node groups.
+  - name: app
+    description: Runtimes, models, applications, deployments and endpoints through AI-App (Innogrid).
+components:
+  parameters:
+    ns:
+      name: ns
+      in: query
+      description: CB-Tumblebug namespace (default NS_ID, gpu-vm)
+      schema: { type: string }
+    infraId:
+      name: infraId
+      in: path
+      required: true
+      schema: { type: string }
+    nodeId:
+      name: nodeId
+      in: path
+      required: true
+      schema: { type: string }
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+  schemas:
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          enum: [VALIDATION, NOT_FOUND, NOT_ENABLED, UPSTREAM_REJECTED, UPSTREAM_ERROR, UPSTREAM_TIMEOUT, INTERNAL]
+          description: |
+            UPSTREAM_REJECTED keeps the framework's status (400/404/409/422) and message.
+            UPSTREAM_ERROR is 502, UPSTREAM_TIMEOUT 504.
+        message: { type: string }
+        details:
+          type: object
+          properties:
+            upstream: { type: string, enum: [tumblebug, ai-app] }
+            operation: { type: string }
+            message: { type: string }
+    Envelope:
+      type: object
+      properties:
+        data: {}
+        meta:
+          type: object
+          properties:
+            traceId: { type: string }
+            mode: { type: string, enum: [mock, live] }
+            total: { type: integer }
+            limit: { type: integer }
+            offset: { type: integer }
+        error:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/Error' }]
+    NodeGroupReq:
+      type: object
+      required: [name, specId, imageId]
+      properties:
+        name: { type: string, description: node group name; nodes are name-1, name-2, ... }
+        specId: { type: string, example: aws+us-east-1+g6.2xlarge }
+        imageId: { type: string }
+        nodeGroupSize: { type: integer, default: 1 }
+        rootDiskSize: { type: integer }
+        description: { type: string }
+        label: { type: object, additionalProperties: { type: string } }
+        zone: { type: string, description: 'one zone of the spec''s region; empty lets CB-Tumblebug pick a zone that offers the spec', example: us-east-1b }
+    NewDeployment:
+      type: object
+      required: [type, targets]
+      properties:
+        type: { type: string, enum: [inference, app] }
+        targets:
+          type: array
+          items:
+            type: object
+            properties:
+              kind: { type: string, enum: [node] }
+              nsId: { type: string }
+              infraId: { type: string }
+              nodeId: { type: string }
+        inference:
+          type: object
+          properties:
+            modelId: { type: string }
+            artifactId: { type: string }
+            runtimeId: { type: string, enum: [vllm, ollama] }
+            gpu: { type: boolean }
+            args: { type: array, items: { type: string } }
+        app:
+          type: object
+          properties:
+            name: { type: string }
+            version: { type: integer }
+            env: { type: object, additionalProperties: { type: string } }
+  responses:
+    OK:
+      description: data in the envelope
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+paths:
+  /v1/status:
+    get:
+      tags: [status]
+      summary: AI-API mode, whether writes are on, and the two frameworks' state
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+
+  /v1/infra/connections:
+    get:
+      tags: [infra]
+      summary: CSP connections (CB-Tumblebug connConfig)
+      parameters:
+        - { name: provider, in: query, schema: { type: string } }
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/infra/nodes:
+    get:
+      tags: [infra]
+      summary: Every node (VM) of the namespace
+      parameters:
+        - $ref: '#/components/parameters/ns'
+        - { name: infraId, in: query, schema: { type: string } }
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/infra/infras/{infraId}/nodes/{nodeId}:
+    get:
+      tags: [infra]
+      summary: One node
+      parameters: [{ $ref: '#/components/parameters/infraId' }, { $ref: '#/components/parameters/nodeId' }, { $ref: '#/components/parameters/ns' }]
+      responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' } }
+    delete:
+      tags: [infra]
+      summary: >-
+        Delete the node record (terminate first; a terminated node stays as Terminated until deleted).
+        force=true removes the record of a node whose creation failed, without a terminate; it is 409 for any node not in Failed.
+      parameters:
+        - $ref: '#/components/parameters/infraId'
+        - $ref: '#/components/parameters/nodeId'
+        - $ref: '#/components/parameters/ns'
+        - { name: force, in: query, schema: { type: boolean, default: false } }
+      responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' }, '409': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
+  /v1/infra/infras/{infraId}/node-groups/{group}/security-group:
+    delete:
+      tags: [infra]
+      summary: >-
+        Delete the security group CB-Tumblebug made for a node group ({infraId}-{group}), which outlives its nodes.
+        409 while any node of the group exists; CB-Tumblebug also refuses a group still in use.
+      parameters:
+        - $ref: '#/components/parameters/infraId'
+        - { name: group, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/ns'
+      responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' }, '409': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
+  /v1/infra/specs/{specId}:
+    get:
+      tags: [infra]
+      summary: A spec of the system namespace (GPU model, memory, count, cost, availabilityStatus · availabilityReason · availableZones)
+      parameters: [{ name: specId, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/infra/infras/{infraId}/node-groups/review:
+    post:
+      tags: [infra]
+      summary: Check a node group addition without creating anything (nodeGroupDynamicReview)
+      parameters: [{ $ref: '#/components/parameters/infraId' }, { $ref: '#/components/parameters/ns' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NodeGroupReq' } } } }
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/infra/infras/{infraId}/node-groups:
+    post:
+      tags: [infra]
+      summary: >-
+        Add a node group to an existing infra (nodeGroupDynamic). Answers once the VMs are provisioned (minutes).
+        A failed creation leaves the node as Failed; read it for failure.class (ZoneCapacity, RegionCapacity, AccountQuota, ...).
+      parameters: [{ $ref: '#/components/parameters/infraId' }, { $ref: '#/components/parameters/ns' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NodeGroupReq' } } } }
+      responses: { '201': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
+  /v1/infra/infras/{infraId}/nodes/{nodeId}/{action}:
+    post:
+      tags: [infra]
+      summary: Node lifecycle
+      parameters:
+        - $ref: '#/components/parameters/infraId'
+        - $ref: '#/components/parameters/nodeId'
+        - { name: action, in: path, required: true, schema: { type: string, enum: [suspend, resume, reboot, terminate] } }
+        - $ref: '#/components/parameters/ns'
+      responses: { '202': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
+
+  /v1/app/runtimes:
+    get:
+      tags: [app]
+      summary: Runtimes (vLLM, Ollama)
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/app/models:
+    get:
+      tags: [app]
+      summary: Model catalog with artifacts. q searches id and name over the whole filtered catalog.
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: task, in: query, schema: { type: string } }
+        - { name: runtimeId, in: query, schema: { type: string } }
+        - { name: deployable, in: query, schema: { type: boolean } }
+        - { name: verified, in: query, schema: { type: boolean } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/app/models/{id}:
+    get:
+      tags: [app]
+      summary: One model
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/app/apps:
+    get:
+      tags: [app]
+      summary: Application catalog (Dify, Open WebUI, Langflow, ...)
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/app/deployments:
+    get:
+      tags: [app]
+      summary: Deployments, newest first. Records carry no env or compose text.
+      parameters: [{ $ref: '#/components/parameters/ns' }]
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+    post:
+      tags: [app]
+      summary: Deploy an inference service or an application on a node
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NewDeployment' } } } }
+      responses: { '202': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
+  /v1/app/deployments/{id}:
+    get:
+      tags: [app]
+      summary: One deployment record
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+    delete:
+      tags: [app]
+      summary: Take the deployment down (docker compose down; weights stay on the node)
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '202': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
+  /v1/app/deployments/{id}/progress:
+    get:
+      tags: [app]
+      summary: Progress (done, running, phase, current Ansible task)
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/app/deployments/{id}/logs:
+    get:
+      tags: [app]
+      summary: Playbook output per node and step, keys and passwords masked
+      parameters: [{ $ref: '#/components/parameters/id' }, { name: tail, in: query, schema: { type: integer, default: 200 } }]
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/app/deployments/{id}/redeploy:
+    post:
+      tags: [app]
+      summary: Send the same request again (AI-App has no separate start). env replaces those app env keys and keeps the rest inside AI-API.
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { env: { type: object, additionalProperties: { type: string } } } }
+      responses: { '202': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
+  /v1/app/endpoints:
+    get:
+      tags: [app]
+      summary: Running inference services and applications with their addresses; vLLM keys masked
+      parameters: [{ $ref: '#/components/parameters/ns' }]
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/app/endpoints/api-key:
+    post:
+      tags: [app]
+      summary: The whole vLLM key of a node's inference service (no-store; the log keeps who asked, never the key)
+      parameters: [{ $ref: '#/components/parameters/ns' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [infraId, nodeId], properties: { infraId: { type: string }, nodeId: { type: string } } }
+      responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' } }
