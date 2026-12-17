@@ -9,6 +9,7 @@ import (
 
 	"ai-api/internal/authz"
 	"ai-api/internal/keycloak"
+	"ai-api/internal/upstream"
 )
 
 // Directory is the Keycloak realm as the RBAC routes use it.
@@ -35,7 +36,7 @@ func (s *Server) rbacRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/rbac/users", s.rbac(s.listUsers))
 	mux.HandleFunc("GET /v1/rbac/users/{id}", s.rbac(s.getUser))
 	mux.HandleFunc("PUT /v1/rbac/users/{id}/roles", s.rbac(s.setUserRoles))
-	mux.HandleFunc("GET /v1/rbac/audit", s.rbac(s.audit))
+	mux.HandleFunc("GET /v1/rbac/audit", s.rbac(s.auditLog))
 }
 
 // rbac answers 501 when the permission policy or Keycloak is not set up.
@@ -48,6 +49,16 @@ func (s *Server) rbac(h http.HandlerFunc) http.HandlerFunc {
 		}
 		h(w, r)
 	}
+}
+
+// audit records who changed what. Keycloak's own admin events name the AI-API
+// service account as the actor, so the signed-in user is logged here.
+func (s *Server) audit(r *http.Request, action, target string) {
+	actor := "-"
+	if p, ok := authz.FromContext(r.Context()); ok {
+		actor = p.Username
+	}
+	s.Log.Info("rbac change", "traceId", upstream.TraceID(r.Context()), "actor", actor, "action", action, "target", target)
 }
 
 // rbacErr maps the errors of the policy and of Keycloak to the standard codes.
@@ -162,6 +173,7 @@ func (s *Server) createRole(w http.ResponseWriter, r *http.Request) {
 		s.rbacErr(w, r, err)
 		return
 	}
+	s.audit(r, "create role", b.Name)
 	s.send(w, r, http.StatusCreated, s.roleView(b.Name, desc, perms, true), Meta{})
 }
 
@@ -198,6 +210,7 @@ func (s *Server) updateRole(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.audit(r, "update role", name)
 	s.getRole(w, r)
 }
 
@@ -219,6 +232,7 @@ func (s *Server) deleteRole(w http.ResponseWriter, r *http.Request) {
 		s.rbacErr(w, r, err)
 		return
 	}
+	s.audit(r, "delete role", name)
 	s.ok(w, r, map[string]string{"name": name})
 }
 
@@ -357,10 +371,11 @@ func (s *Server) setUserRoles(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.audit(r, "set user roles "+strings.Join(b.Roles, ","), id)
 	s.getUser(w, r)
 }
 
-func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
+func (s *Server) auditLog(w http.ResponseWriter, r *http.Request) {
 	kind := r.URL.Query().Get("kind")
 	if kind == "" {
 		kind = "admin"
