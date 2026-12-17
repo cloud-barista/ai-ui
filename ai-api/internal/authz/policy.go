@@ -3,6 +3,7 @@ package authz
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -66,6 +67,21 @@ func (p *Policy) Allows(roles []string, method, path string) bool {
 		}
 	}
 	return false
+}
+
+// For returns the permissions that any of roles has, without repeats.
+func (p *Policy) For(roles []string) []Permission {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	out := []Permission{}
+	for _, r := range roles {
+		for _, perm := range p.roles[r] {
+			if !slices.Contains(out, perm) {
+				out = append(out, perm)
+			}
+		}
+	}
+	return out
 }
 
 // Roles lists the role names in order.

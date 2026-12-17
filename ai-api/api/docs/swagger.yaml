@@ -323,7 +323,7 @@ paths:
   /v1/me:
     get:
       tags: [auth]
-      summary: The caller named by the access token (username and roles). 404 NOT_ENABLED when auth is off.
+      summary: The caller named by the access token: username, roles and the permissions (method and path) those roles have. 404 NOT_ENABLED when auth is off.
       responses: { '200': { $ref: '#/components/responses/OK' }, '401': { $ref: '#/components/responses/OK' } }
 
   /v1/rbac/roles:

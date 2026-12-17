@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -99,13 +100,15 @@ func TestAuthAnswers(t *testing.T) {
 
 	code, e, _ = do(t, s, "GET", "/v1/me", "dev")
 	var me struct {
-		Username string   `json:"username"`
-		Roles    []string `json:"roles"`
+		Username    string             `json:"username"`
+		Roles       []string           `json:"roles"`
+		Permissions []authz.Permission `json:"permissions"`
 	}
 	if code != 200 {
 		t.Fatalf("me: %d", code)
 	}
-	if err := json.Unmarshal(e.Data, &me); err != nil || me.Username != "dana" || strings.Join(me.Roles, ",") != "developer" {
+	if err := json.Unmarshal(e.Data, &me); err != nil || me.Username != "dana" || strings.Join(me.Roles, ",") != "developer" ||
+		!slices.Contains(me.Permissions, authz.Permission{Method: "GET", Path: "/v1/infra/**"}) {
 		t.Errorf("me: %v %+v", err, me)
 	}
 }

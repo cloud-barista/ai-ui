@@ -167,8 +167,9 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 	})
 }
 
-// me answers with the caller named by the token, so a client can show who is
-// signed in and which roles it has.
+// me answers with the caller named by the token, the roles it has and what
+// those roles may call, so a client can show who is signed in and hide what
+// the user cannot use.
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	p, ok := authz.FromContext(r.Context())
 	if !ok {
@@ -179,7 +180,11 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	if roles == nil {
 		roles = []string{}
 	}
-	s.ok(w, r, map[string]any{"subject": p.Subject, "username": p.Username, "roles": roles})
+	perms := []authz.Permission{}
+	if s.Policy != nil {
+		perms = s.Policy.For(roles)
+	}
+	s.ok(w, r, map[string]any{"subject": p.Subject, "username": p.Username, "roles": roles, "permissions": perms})
 }
 
 func (s *Server) send(w http.ResponseWriter, r *http.Request, code int, data any, meta Meta) {
