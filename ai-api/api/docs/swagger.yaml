@@ -8,7 +8,10 @@ info:
     Domains: infra (CB-Tumblebug, https://github.com/cloud-barista/cb-tumblebug) and app (AI-App, https://github.com/cloud-barista/ai-app).
     Every answer is the envelope {data, meta{traceId, mode, total?, limit?, offset?}, error{code, message, details?}}.
     A request may send X-Trace-Id; it is kept and passed to the frameworks.
-    Authentication sits in front of this service (API Gateway) and is not part of this phase.
+    AIAPI_AUTH_MODE=jwt makes every route except GET /v1/status require a Keycloak access token
+    (Authorization: Bearer ...); the roles in the token decide which routes it may call
+    (401 UNAUTHENTICATED, 403 FORBIDDEN). With AIAPI_AUTH_MODE=off (default) nothing is checked.
+    An API Gateway, when added, sits in front of this service.
     AIAPI_MODE sets the mode: mock (saved responses, writes simulated), live (frameworks, reads only),
     live-write (frameworks, writes go out). meta.mode says mock or live; /v1/status actions says whether writes go out.
     Writes (POST/DELETE that change state) answer 501 NOT_ENABLED under AIAPI_MODE=live.
@@ -17,11 +20,19 @@ servers:
 tags:
   - name: status
     description: AI-API itself. Mode, whether writes go out, and whether the two frameworks answer.
+  - name: auth
+    description: Who the access token belongs to.
+  - name: rbac
+    description: Roles, their permissions (API path and method), user-role assignment and the audit log. Admin role only. Needs AIAPI_AUTH_MODE=jwt and AIAPI_KEYCLOAK_*; otherwise 501.
   - name: infra
     description: GPU-VM nodes through CB-Tumblebug. Connections, nodes, specs, node groups.
   - name: app
     description: Runtimes, models, applications, deployments and endpoints through AI-App.
+security:
+  - bearerAuth: []
 components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   parameters:
     ns:
       name: ns
@@ -44,12 +55,25 @@ components:
       required: true
       schema: { type: string }
   schemas:
+    RoleBody:
+      type: object
+      properties:
+        name: { type: string, description: required when creating; 1-64 characters, no spaces or slashes }
+        description: { type: string }
+        permissions:
+          type: array
+          items:
+            type: object
+            required: [method, path]
+            properties:
+              method: { type: string, description: 'Upper-case HTTP method or *' }
+              path: { type: string, description: 'Starts with /v1/; * is one segment, a last ** is the rest' }
     Error:
       type: object
       properties:
         code:
           type: string
-          enum: [VALIDATION, NOT_FOUND, NOT_ENABLED, UPSTREAM_REJECTED, UPSTREAM_ERROR, UPSTREAM_TIMEOUT, INTERNAL]
+          enum: [UNAUTHENTICATED, FORBIDDEN, VALIDATION, NOT_FOUND, CONFLICT, ROLE_PROTECTED, SELF_LOCKOUT, NOT_ENABLED, UPSTREAM_REJECTED, UPSTREAM_ERROR, UPSTREAM_TIMEOUT, INTERNAL]
           description: |
             UPSTREAM_REJECTED keeps the framework's status (400/404/409/422) and message.
             UPSTREAM_ERROR is 502, UPSTREAM_TIMEOUT 504.
@@ -125,6 +149,7 @@ paths:
   /v1/status:
     get:
       tags: [status]
+      security: []
       summary: AI-API mode, whether writes are on, and the two frameworks' state
       responses: { '200': { $ref: '#/components/responses/OK' } }
 
@@ -294,3 +319,78 @@ paths:
           application/json:
             schema: { type: object, required: [infraId, nodeId], properties: { infraId: { type: string }, nodeId: { type: string } } }
       responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' } }
+
+  /v1/me:
+    get:
+      tags: [auth]
+      summary: The caller named by the access token: username, roles and the permissions (method and path) those roles have. 404 NOT_ENABLED when auth is off.
+      responses: { '200': { $ref: '#/components/responses/OK' }, '401': { $ref: '#/components/responses/OK' } }
+
+  /v1/rbac/roles:
+    get:
+      tags: [rbac]
+      summary: Roles with description, permission count and permissions
+      responses: { '200': { $ref: '#/components/responses/OK' }, '403': { $ref: '#/components/responses/OK' } }
+    post:
+      tags: [rbac]
+      summary: Create a role (in Keycloak and in the permission file)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoleBody' }
+      responses: { '201': { $ref: '#/components/responses/OK' }, '400': { $ref: '#/components/responses/OK' }, '409': { $ref: '#/components/responses/OK' } }
+  /v1/rbac/roles/{name}:
+    parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [rbac]
+      summary: One role with its permissions
+      responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' } }
+    put:
+      tags: [rbac]
+      summary: Change the description and/or replace the permissions. The admin role cannot be changed (409 ROLE_PROTECTED).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoleBody' }
+      responses: { '200': { $ref: '#/components/responses/OK' }, '400': { $ref: '#/components/responses/OK' }, '409': { $ref: '#/components/responses/OK' } }
+    delete:
+      tags: [rbac]
+      summary: Delete a role. The admin role cannot be deleted (409 ROLE_PROTECTED).
+      responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' }, '409': { $ref: '#/components/responses/OK' } }
+  /v1/rbac/users:
+    get:
+      tags: [rbac]
+      summary: Users with the roles the portal manages (service accounts left out). meta.hasNext tells whether a next page exists.
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: first, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: max, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses: { '200': { $ref: '#/components/responses/OK' } }
+  /v1/rbac/users/{id}:
+    get:
+      tags: [rbac]
+      summary: One user with the roles the portal manages
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' } }
+  /v1/rbac/users/{id}/roles:
+    put:
+      tags: [rbac]
+      summary: Set the user's roles to exactly this list (final state). Roles Keycloak itself adds are left alone. An admin cannot remove their own admin role (409 SELF_LOCKOUT). The change takes effect with the user's next token.
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [roles], properties: { roles: { type: array, items: { type: string } } } }
+      responses: { '200': { $ref: '#/components/responses/OK' }, '400': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' }, '409': { $ref: '#/components/responses/OK' } }
+  /v1/rbac/audit:
+    get:
+      tags: [rbac]
+      summary: Audit entries, newest first. kind=admin (changes made through the admin API, default) or login (sign-in events).
+      parameters:
+        - { name: kind, in: query, schema: { type: string, enum: [admin, login], default: admin } }
+        - { name: first, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: max, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses: { '200': { $ref: '#/components/responses/OK' } }

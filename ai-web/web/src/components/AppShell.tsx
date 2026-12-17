@@ -5,6 +5,7 @@ import { nowMinute } from '../lib/rules'
 import { api } from '../api/client'
 import { usePoll } from '../api/usePoll'
 import { SourceLegend } from './Source'
+import { useAuth } from '../auth/AuthContext'
 
 const ICON = {
   dashboard: (
@@ -30,10 +31,17 @@ const ICON = {
   ),
 }
 
+// Each entry shows only for a user whose roles allow the AI-API call in need.
 const NAV = [
-  { to: '/dashboard', label: '대시보드', icon: ICON.dashboard },
-  { to: '/deploy', label: 'AI 서비스 배포', icon: ICON.deploy },
-  { to: '/services', label: '서비스 운영 · 기동', icon: ICON.service },
+  { to: '/dashboard', label: '대시보드', icon: ICON.dashboard, need: ['GET', '/v1/infra/nodes'] },
+  { to: '/deploy', label: 'AI 서비스 배포', icon: ICON.deploy, need: ['POST', '/v1/app/deployments'] },
+  { to: '/services', label: '서비스 운영 · 기동', icon: ICON.service, need: ['GET', '/v1/app/deployments'] },
+] as const
+
+const ACCESS_NAV = [
+  { to: '/rbac/roles', label: '역할 · 권한' },
+  { to: '/rbac/users', label: '사용자 · 역할 배정' },
+  { to: '/rbac/audit', label: '감사 로그' },
 ]
 
 interface Props {
@@ -46,6 +54,7 @@ interface Props {
 }
 
 export default function AppShell({ crumb, title, subtitle, actions, showTime, children }: Props) {
+  const { me, can, logout } = useAuth()
   const status = usePoll(async () => (await api.status()).data, 30000)
   const ns = status.data?.namespace ?? '—'
   // Mock data either way: the BFF alone, or AI-API serving saved responses.
@@ -62,13 +71,23 @@ export default function AppShell({ crumb, title, subtitle, actions, showTime, ch
         </div>
         <div className="nav-group">
           <span className="nav-label">AI 서비스 인프라</span>
-          {NAV.map((n) => (
+          {NAV.filter((n) => can(n.need[0], n.need[1])).map((n) => (
             <NavLink key={n.to} to={n.to} className={({ isActive }) => `nav${isActive ? ' nav-on' : ''}`}>
               {n.icon}
               {n.label}
             </NavLink>
           ))}
         </div>
+        {can('GET', '/v1/rbac/roles') && (
+          <div className="nav-group">
+            <span className="nav-label">접근 관리</span>
+            {ACCESS_NAV.map((n) => (
+              <NavLink key={n.to} to={n.to} className={({ isActive }) => `nav${isActive ? ' nav-on' : ''}`}>
+                {n.label}
+              </NavLink>
+            ))}
+          </div>
+        )}
       </nav>
       <main className="main">
         <div className="topbar">
@@ -102,7 +121,17 @@ export default function AppShell({ crumb, title, subtitle, actions, showTime, ch
               Namespace <b className="mono">{ns}</b>
             </span>
             {showTime && <span className="pill">{nowMinute()} 기준</span>}
-            <span className="pill pill-strong">관리자</span>
+            {me && (
+              <>
+                <span className="pill pill-strong" title={me.roles.join(', ') || '역할 없음'}>
+                  {me.username}
+                  {me.roles.length > 0 && <span style={{ fontWeight: 400 }}> · {me.roles.join(', ')}</span>}
+                </span>
+                <button className="btn btn-sm" onClick={() => void logout()}>
+                  로그아웃
+                </button>
+              </>
+            )}
           </div>
         </div>
         <div className="page-head">

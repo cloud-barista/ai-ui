@@ -17,6 +17,29 @@ func WithTraceID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, traceKey{}, id)
 }
 
+// BearerSource returns the access token to send to AI-API for the user the
+// request belongs to. It may refresh the token, so it takes a context.
+type BearerSource func(ctx context.Context) (string, error)
+
+type bearerKey struct{}
+
+// ErrUnauthenticated means the user's sign-in is gone or can no longer be
+// renewed: they must sign in again.
+var ErrUnauthenticated = errors.New("not signed in")
+
+// WithBearer carries the user's token source in the context. Background tasks
+// keep it (context.WithoutCancel keeps values), so a long task still calls
+// AI-API as the user who started it.
+func WithBearer(ctx context.Context, src BearerSource) context.Context {
+	return context.WithValue(ctx, bearerKey{}, src)
+}
+
+// Bearer returns the token source stored by WithBearer, or nil.
+func Bearer(ctx context.Context) BearerSource {
+	src, _ := ctx.Value(bearerKey{}).(BearerSource)
+	return src
+}
+
 // RequestID is the x-request-id for one upstream call: the trace ID with a
 // sequence number, so every call of one portal request shares the trace and
 // none repeats an ID. CB-Tumblebug refuses (500) a request whose x-request-id

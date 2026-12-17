@@ -18,6 +18,12 @@ AI-MCMP 커뮤니티 AI-UI 프레임워크 팀이 개발하는 AI-Web이다([ai-
 | `Dockerfile` · `docker-compose.yml` | 통합 VM 배포용 컨테이너(화면 + BFF, 포트 8080) |
 | `Makefile` | 자주 쓰는 명령 (`make help`) |
 
+## 로그인
+
+`BFF_AUTH_MODE=jwt`이면 BFF가 Keycloak OIDC(인가 코드 + PKCE)로 로그인을 처리한다. 토큰은 BFF 메모리의 세션에만 두고 브라우저에는 `httpOnly` 세션 쿠키만 준다(유휴 30분, 최대 8시간, 만료 30초 전 갱신). `/api/*`는 `/api/v1/status`를 뺀 모두 세션이 있어야 하고, 상태를 바꾸는 요청은 Origin을 확인한다. `/api/v1/me`와 `/api/v1/rbac/*`는 사용자의 토큰을 달아 AI-API로 넘긴다. 로그인은 `/auth/login`, 로그아웃은 POST `/auth/logout`이다. 설정은 [`docs/bff.md`](docs/bff.md).
+
+로그인한 사용자의 권한에 따라 메뉴와 경로가 제한되고, "접근 관리"에서 역할 · 권한, 사용자 역할 배정, 감사 로그를 다룬다(`admin` 등 `/v1/rbac`을 쓸 수 있는 역할만 보임). 로그인이 꺼져 있으면(`off`) 모든 메뉴가 보인다.
+
 ## 로컬 실행
 
 `ai-web/` 폴더에서 실행한다.

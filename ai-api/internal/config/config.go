@@ -45,6 +45,18 @@ type Config struct {
 	TBUser     string
 	TBPassword string
 
+	// Auth: AIAPI_AUTH_MODE is off or jwt. With jwt, AuthIssuer is the exact
+	// "iss" of the tokens (the address users reach Keycloak on), AuthJWKSURL
+	// where the signing keys are fetched (it may be Keycloak's in-network
+	// address), AuthAudience the "aud" to require (optional), and
+	// PermissionsFile where the role permissions are kept.
+	AuthMode        string
+	AuthIssuer      string
+	AuthJWKSURL     string
+	AuthAudience    string
+	PermissionsFile string
+	KeycloakAdmin   KeycloakAdmin
+
 	// Actions lets writes through (create nodes, deploy, control): on with
 	// AIAPI_MODE=live-write, and in mock mode (simulated). AIAPI_MODE=live
 	// only reads, and every write answers 501.
@@ -56,6 +68,15 @@ type Config struct {
 	// MockSoldOut lists simulated stock-outs in mock mode
 	// (AIAPI_MOCK_SOLD_OUT, comma-separated "specId" or "specId@zone").
 	MockSoldOut []string
+}
+
+// KeycloakAdmin is the service account the RBAC routes use to manage users
+// and roles in Keycloak.
+type KeycloakAdmin struct {
+	BaseURL      string
+	Realm        string
+	ClientID     string
+	ClientSecret string
 }
 
 func env(key, def string) string {
@@ -88,6 +109,29 @@ func Load() (Config, error) {
 		TBURL:       env("TB_URL", "http://localhost:1323/tumblebug"),
 		TBUser:      env("TB_API_USERNAME", ""),
 		TBPassword:  env("TB_API_PASSWORD", ""),
+	}
+	c.AuthMode = env("AIAPI_AUTH_MODE", "off")
+	c.AuthIssuer = env("AIAPI_AUTH_ISSUER", "")
+	c.AuthJWKSURL = env("AIAPI_AUTH_JWKS_URL", "")
+	c.AuthAudience = env("AIAPI_AUTH_AUDIENCE", "")
+	c.PermissionsFile = env("AIAPI_PERMISSIONS_FILE", "permissions.json")
+	c.KeycloakAdmin = KeycloakAdmin{
+		BaseURL:      env("AIAPI_KEYCLOAK_URL", ""),
+		Realm:        env("AIAPI_KEYCLOAK_REALM", "ai-mcmp"),
+		ClientID:     env("AIAPI_KEYCLOAK_CLIENT_ID", "ai-api"),
+		ClientSecret: env("AIAPI_KEYCLOAK_CLIENT_SECRET", ""),
+	}
+	switch c.AuthMode {
+	case "off":
+	case "jwt":
+		if c.AuthIssuer == "" || c.AuthJWKSURL == "" {
+			return c, fmt.Errorf("AIAPI_AUTH_MODE=jwt needs AIAPI_AUTH_ISSUER and AIAPI_AUTH_JWKS_URL")
+		}
+	default:
+		return c, fmt.Errorf("AIAPI_AUTH_MODE must be off or jwt, got %q", c.AuthMode)
+	}
+	if c.KeycloakAdmin.BaseURL != "" && c.KeycloakAdmin.ClientSecret == "" {
+		return c, fmt.Errorf("AIAPI_KEYCLOAK_URL needs AIAPI_KEYCLOAK_CLIENT_SECRET")
 	}
 	switch v := env("AIAPI_MODE", string(ModeMock)); v {
 	case string(ModeMock):

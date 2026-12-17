@@ -16,6 +16,19 @@
 | `api` (기본) | AI-API(`AIAPI_URL`)가 주는 값. AI-API가 mock이면 저장해 둔 응답, live면 실데이터 | 배포 실행기(`internal/liveexec`)가 AI-API를 부름. 실제로 바뀌는지는 AI-API의 `AIAPI_MODE`(mock은 흉내, live는 조회만, live-write일 때만 실제로 바뀜). 꺼져 있으면 501 |
 | `mock` | AI-API 없이 BFF 혼자. 통합 시험 환경에서 2026-11-26에 받아 둔 응답(`internal/fixtures/data`) | 메모리에서 시뮬레이션 (`internal/mockexec`) |
 
+## 로그인
+
+`BFF_AUTH_MODE`(`off` 기본 · `jwt`)로 켠다. `jwt`는 `BFF_MODE=api`에서만 쓴다.
+
+| 환경변수 | 뜻 |
+| --- | --- |
+| `BFF_AUTH_ISSUER` | 토큰 발급자(브라우저가 보는 Keycloak realm 주소) |
+| `BFF_AUTH_DISCOVERY_URL` | OIDC 설정을 읽는 주소. 컨테이너 안에서 닿는 주소를 쓸 수 있음 |
+| `BFF_AUTH_CLIENT_ID` | Keycloak 클라이언트(`portal`, 공개, PKCE) |
+| `BFF_PUBLIC_URL` | 브라우저가 포털에 접속하는 주소(로그인 후 돌아올 곳) |
+
+흐름: `/auth/login` → Keycloak → `/auth/callback`(state · nonce · ID 토큰 검증) → 세션 쿠키. 세션은 메모리에 있어 BFF를 다시 띄우면 다시 로그인한다. 토큰은 만료 30초 전에 갱신하고, 갱신에 실패하면 세션을 지운다. `/api/v1/me`, `/api/v1/rbac/*`는 AI-API로 그대로 넘기며 사용자 토큰을 `Authorization: Bearer`로 단다. AI-API가 401을 주면 BFF도 401, 403이면 403이다.
+
 ## 실행
 
 ```bash
@@ -104,7 +117,7 @@ make run                                   # BFF, api 모드, :8080
 
 ## 아직 없는 것
 
-로그인 · RBAC(Keycloak, 이번 범위 밖), 실제 통합 시험 환경에서의 VM 생성 · 배포 시험, CB-Tumblebug recommendSpec · searchImage 연결, GPU 사용률(Prometheus), 작업 영속화(지금은 메모리).
+실제 통합 시험 환경에서의 VM 생성 · 배포 시험, CB-Tumblebug recommendSpec · searchImage 연결, GPU 사용률(Prometheus), 작업 영속화(지금은 메모리).
 
 ## 테스트
 

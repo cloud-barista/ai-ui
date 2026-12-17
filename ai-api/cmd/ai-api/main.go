@@ -17,8 +17,10 @@ import (
 
 	"ai-api/internal/aiapp"
 	"ai-api/internal/api"
+	"ai-api/internal/authz"
 	"ai-api/internal/config"
 	"ai-api/internal/fixtures"
+	"ai-api/internal/keycloak"
 	"ai-api/internal/mock"
 	"ai-api/internal/tumblebug"
 )
@@ -45,6 +47,9 @@ func main() {
 	if _, ok := os.LookupEnv("AIAPI_ACTIONS"); ok {
 		log.Warn("AIAPI_ACTIONS is no longer read: writes go out only with AIAPI_MODE=live-write")
 	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	srv := &api.Server{NS: cfg.Namespace, Mode: string(cfg.Mode), Actions: cfg.Actions, Log: log}
 	switch cfg.Mode {
@@ -75,6 +80,33 @@ func main() {
 		}
 	}
 
+	if cfg.AuthMode == "jwt" {
+		verifier, err := authz.NewOIDCVerifier(ctx, cfg.AuthIssuer, cfg.AuthJWKSURL, cfg.AuthAudience)
+		if err != nil {
+			log.Error("auth", "err", err)
+			os.Exit(2)
+		}
+		policy, err := authz.NewPolicy(authz.FileStore{Path: cfg.PermissionsFile})
+		if err != nil {
+			log.Error("permissions", "path", cfg.PermissionsFile, "err", err)
+			os.Exit(2)
+		}
+		srv.Guard = &authz.Guard{
+			Mode: authz.ModeJWT, Verifier: verifier, Policy: policy,
+			Public:        []authz.Permission{{Method: "GET", Path: "/v1/status"}},
+			Authenticated: []authz.Permission{{Method: "GET", Path: "/v1/me"}},
+		}
+		srv.Policy = policy
+		if k := cfg.KeycloakAdmin; k.BaseURL != "" {
+			srv.Directory = keycloak.New(k.BaseURL, k.Realm, k.ClientID, k.ClientSecret, cfg.UpstreamTimeout)
+		} else {
+			log.Warn("AIAPI_KEYCLOAK_URL is not set: /v1/rbac answers 501")
+		}
+		log.Info("auth on", "issuer", cfg.AuthIssuer, "permissions", cfg.PermissionsFile)
+	} else {
+		log.Warn("auth off: every request is accepted (set AIAPI_AUTH_MODE=jwt)")
+	}
+
 	// WriteTimeout stays off: adding a node group answers only once the VM
 	// is provisioned (minutes).
 	hs := &http.Server{Addr: cfg.Addr, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
@@ -85,8 +117,6 @@ func main() {
 			os.Exit(1)
 		}
 	}()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	<-ctx.Done()
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

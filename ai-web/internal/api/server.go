@@ -17,6 +17,7 @@ import (
 
 	"ai-web/internal/aiapi"
 	"ai-web/internal/aiapp"
+	"ai-web/internal/auth"
 	"ai-web/internal/portal"
 	"ai-web/internal/tumblebug"
 	"ai-web/internal/upstream"
@@ -28,6 +29,11 @@ type Server struct {
 	// Web, when set, holds the built screens (web/dist) served at every path
 	// outside /api. Empty in development, where Vite serves them.
 	Web fs.FS
+	// Auth, when set, requires a signed-in session for every /api route
+	// except /api/v1/status. Nil: no sign-in.
+	Auth *auth.Service
+	// AIAPIURL, when set, is where /api/v1/me and /api/v1/rbac/* are passed on.
+	AIAPIURL string
 }
 
 type Meta struct {
@@ -77,6 +83,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/instances", s.instances)
 	mux.HandleFunc("GET /api/v1/tasks", s.tasks)
 	mux.HandleFunc("GET /api/v1/tasks/{id}", s.task)
+	if err := s.authRoutes(mux); err != nil {
+		s.Log.Error("ai-api address", "err", err)
+	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, http.StatusNotFound, "NOT_FOUND", "없는 경로입니다", nil)
 	})
@@ -110,6 +119,10 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 			}
 			s.Log.Info("request", "traceId", id, "method", r.Method, "path", r.URL.Path, "status", rec.code, "ms", time.Since(start).Milliseconds())
 		}()
+		r, ok := s.guard(rec, r)
+		if !ok {
+			return
+		}
 		next.ServeHTTP(rec, r)
 	})
 }
@@ -141,6 +154,9 @@ func (s *Server) handleErr(w http.ResponseWriter, r *http.Request, err error) {
 	var fe *portal.ForbiddenError
 	var ue *portal.UnprocessableError
 	var up *upstream.Error
+	if s.authErr(w, r, err) {
+		return
+	}
 	switch {
 	case errors.As(err, &ve):
 		s.fail(w, r, http.StatusBadRequest, "VALIDATION", ve.Msg, nil)

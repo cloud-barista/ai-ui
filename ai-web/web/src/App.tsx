@@ -4,6 +4,12 @@ import Splash from './components/Splash'
 import DashboardPage from './pages/DashboardPage'
 import DeployPage from './pages/DeployPage'
 import ServicePage from './pages/ServicePage'
+import { AuthProvider } from './auth/AuthContext'
+import RolesPage from './pages/rbac/RolesPage'
+import RoleFormPage from './pages/rbac/RoleFormPage'
+import RoleDetailPage from './pages/rbac/RoleDetailPage'
+import UsersPage from './pages/rbac/UsersPage'
+import AuditPage from './pages/rbac/AuditPage'
 
 /** 화면 전환 시 스크롤을 맨 위로 되돌린다 (SPA 기본 동작은 스크롤 유지). */
 function ScrollToTop() {
@@ -21,7 +27,7 @@ export default function App() {
   const closeSplash = useCallback(() => setSplash(false), [])
 
   return (
-    <>
+    <AuthProvider>
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -29,9 +35,16 @@ export default function App() {
         <Route path="/deploy" element={<DeployPage />} />
         <Route path="/services" element={<ServicePage />} />
         <Route path="/services/:id" element={<ServicePage />} />
+        <Route path="/rbac" element={<Navigate to="/rbac/roles" replace />} />
+        <Route path="/rbac/roles" element={<RolesPage />} />
+        <Route path="/rbac/roles/new" element={<RoleFormPage />} />
+        <Route path="/rbac/roles/:name" element={<RoleDetailPage />} />
+        <Route path="/rbac/roles/:name/edit" element={<RoleFormPage />} />
+        <Route path="/rbac/users" element={<UsersPage />} />
+        <Route path="/rbac/audit" element={<AuditPage />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
       {splash && <Splash onDone={closeSplash} />}
-    </>
+    </AuthProvider>
   )
 }

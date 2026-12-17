@@ -3,7 +3,9 @@
 // /v1/{domain}/{resource}[/{id}[/{action}]], every answer in the envelope
 // {data, meta, error}. Domains: infra (CB-Tumblebug) and app (AI-App).
 // Callers are the portal BFF, and later the CLI, MCP tools and third-party
-// systems. Authentication sits in front (API Gateway), not here.
+// systems. With AIAPI_AUTH_MODE=jwt every route except /v1/status needs a
+// Keycloak access token, and the roles in it decide the route (package
+// authz). The API Gateway, when it exists, sits in front of this.
 package api
 
 import (
@@ -20,6 +22,7 @@ import (
 	"time"
 
 	"ai-api/internal/aiapp"
+	"ai-api/internal/authz"
 	"ai-api/internal/tumblebug"
 	"ai-api/internal/upstream"
 )
@@ -45,6 +48,12 @@ type Server struct {
 	// Actions allows the writes (create, deploy, control, remove). Off: 501.
 	Actions bool
 	Log     *slog.Logger
+	// Guard checks the caller of every request. Nil means no checks.
+	Guard *authz.Guard
+	// Policy and Directory serve /v1/rbac: the role permissions, and the
+	// Keycloak realm with its users. Nil answers 501 on those routes.
+	Policy    *authz.Policy
+	Directory Directory
 }
 
 type Meta struct {
@@ -53,6 +62,7 @@ type Meta struct {
 	Total   *int   `json:"total,omitempty"`
 	Limit   *int   `json:"limit,omitempty"`
 	Offset  *int   `json:"offset,omitempty"`
+	HasNext *bool  `json:"hasNext,omitempty"`
 }
 
 type APIError struct {
@@ -70,6 +80,8 @@ type envelope struct {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/status", s.status)
+	mux.HandleFunc("GET /v1/me", s.me)
+	s.rbacRoutes(mux)
 
 	mux.HandleFunc("GET /v1/infra/connections", s.connections)
 	mux.HandleFunc("GET /v1/infra/nodes", s.nodes)
@@ -133,8 +145,46 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 			}
 			s.Log.Info("request", "traceId", id, "method", r.Method, "path", r.URL.Path, "status", rec.code, "ms", time.Since(start).Milliseconds())
 		}()
+		if s.Guard != nil {
+			p, decision, err := s.Guard.Check(r)
+			switch decision {
+			case authz.Unauthenticated:
+				s.Log.Info("auth refused", "traceId", id, "reason", err) // the token itself is never logged
+				rec.Header().Set("WWW-Authenticate", "Bearer")
+				s.fail(rec, r, http.StatusUnauthorized, "UNAUTHENTICATED", "인증이 필요합니다", nil)
+				return
+			case authz.Forbidden:
+				s.Log.Info("auth forbidden", "traceId", id, "user", p.Username, "method", r.Method, "path", r.URL.Path)
+				s.fail(rec, r, http.StatusForbidden, "FORBIDDEN", "권한이 없습니다", nil)
+				return
+			case authz.Allow:
+				if p.Subject != "" {
+					r = r.WithContext(authz.WithPrincipal(r.Context(), p))
+				}
+			}
+		}
 		next.ServeHTTP(rec, r)
 	})
+}
+
+// me answers with the caller named by the token, the roles it has and what
+// those roles may call, so a client can show who is signed in and hide what
+// the user cannot use.
+func (s *Server) me(w http.ResponseWriter, r *http.Request) {
+	p, ok := authz.FromContext(r.Context())
+	if !ok {
+		s.fail(w, r, http.StatusNotFound, "NOT_ENABLED", "인증이 꺼져 있습니다 (AIAPI_AUTH_MODE=jwt일 때만 사용)", nil)
+		return
+	}
+	roles := p.Roles
+	if roles == nil {
+		roles = []string{}
+	}
+	perms := []authz.Permission{}
+	if s.Policy != nil {
+		perms = s.Policy.For(roles)
+	}
+	s.ok(w, r, map[string]any{"subject": p.Subject, "username": p.Username, "roles": roles, "permissions": perms})
 }
 
 func (s *Server) send(w http.ResponseWriter, r *http.Request, code int, data any, meta Meta) {
