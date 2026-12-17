@@ -8,34 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input, Textarea } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { has, PERMISSION_GROUPS } from '@/lib/permissionGroups'
 import { ErrorBox, Panel, RequireRbac } from './common'
 
-/** The common permissions, so that most roles are made by ticking boxes. */
-const PRESETS: { id: string; label: string; hint: string; perms: Permission[] }[] = [
-  { id: 'infra-read', label: '인프라 조회', hint: '노드 · 스펙 · 연결 보기', perms: [{ method: 'GET', path: '/v1/infra/**' }] },
-  {
-    id: 'infra-write',
-    label: '인프라 변경',
-    hint: '노드 생성 · 제어 · 삭제 (실제 VM과 비용에 영향)',
-    perms: [
-      { method: 'POST', path: '/v1/infra/**' },
-      { method: 'DELETE', path: '/v1/infra/**' },
-    ],
-  },
-  { id: 'app-read', label: '앱 · 모델 조회', hint: '런타임 · 모델 · 배포 현황 보기', perms: [{ method: 'GET', path: '/v1/app/**' }] },
-  {
-    id: 'app-write',
-    label: '앱 배포 · 삭제',
-    hint: '추론 서비스와 앱 배포, 재배포, 삭제',
-    perms: [
-      { method: 'POST', path: '/v1/app/**' },
-      { method: 'DELETE', path: '/v1/app/**' },
-    ],
-  },
-]
-
-const has = (list: Permission[], p: Permission) => list.some((x) => x.method === p.method && x.path === p.path)
-const presetPerms = PRESETS.flatMap((p) => p.perms)
+const presetPerms = PERMISSION_GROUPS.flatMap((g) => g.perms)
 
 export default function RoleFormPage() {
   const { name: editing } = useParams()
@@ -57,9 +33,9 @@ export default function RoleFormPage() {
   }, [existing.data])
 
   const custom = perms.filter((p) => !has(presetPerms, p))
-  const presetOn = (id: string) => PRESETS.find((p) => p.id === id)!.perms.every((p) => has(perms, p))
+  const presetOn = (id: string) => PERMISSION_GROUPS.find((p) => p.id === id)!.perms.every((p) => has(perms, p))
   function togglePreset(id: string, on: boolean) {
-    const target = PRESETS.find((p) => p.id === id)!.perms
+    const target = PERMISSION_GROUPS.find((p) => p.id === id)!.perms
     setPerms((cur) => (on ? [...cur, ...target.filter((p) => !has(cur, p))] : cur.filter((p) => !has(target, p))))
   }
   function setCustom(i: number, patch: Partial<Permission>) {
@@ -109,7 +85,7 @@ export default function RoleFormPage() {
 
             <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0">
               <legend className="mb-1 text-xs font-medium text-ink">권한</legend>
-              {PRESETS.map((p) => (
+              {PERMISSION_GROUPS.map((p) => (
                 <label key={p.id} className="flex cursor-pointer items-start gap-2.5 rounded-md border border-line p-2.5 hover:bg-wash/60">
                   <Checkbox checked={presetOn(p.id)} onCheckedChange={(v) => togglePreset(p.id, v === true)} className="mt-0.5" />
                   <span>

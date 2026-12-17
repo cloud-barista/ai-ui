@@ -329,7 +329,7 @@ paths:
   /v1/rbac/roles:
     get:
       tags: [rbac]
-      summary: Roles with description and permission count
+      summary: Roles with description, permission count and permissions
       responses: { '200': { $ref: '#/components/responses/OK' }, '403': { $ref: '#/components/responses/OK' } }
     post:
       tags: [rbac]

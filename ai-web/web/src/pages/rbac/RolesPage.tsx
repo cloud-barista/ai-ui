@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { describe } from '@/lib/permissionGroups'
 import { ErrorBox, Panel, RequireRbac } from './common'
 
 export default function RolesPage() {
@@ -50,7 +51,7 @@ export default function RolesPage() {
               <TableRow>
                 <TableHead>역할</TableHead>
                 <TableHead>설명</TableHead>
-                <TableHead>권한 수</TableHead>
+                <TableHead>권한</TableHead>
                 <TableHead className="text-right">작업</TableHead>
               </TableRow>
             </TableHeader>
@@ -71,7 +72,9 @@ export default function RolesPage() {
                     {r.protected && <Badge variant="outline">변경 불가</Badge>}
                   </TableCell>
                   <TableCell className="text-muted-ink">{r.description || '—'}</TableCell>
-                  <TableCell>{r.permissionCount}</TableCell>
+                  <TableCell>
+                    <RoleSummary role={r} />
+                  </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
                       <Button asChild variant="outline" size="sm">
@@ -113,5 +116,21 @@ export default function RolesPage() {
         </Dialog>
       </AppShell>
     </RequireRbac>
+  )
+}
+
+/** The role's permissions in words, as in the role form. */
+function RoleSummary({ role }: { role: Role }) {
+  const d = describe(role.permissions ?? [])
+  if (d.groups.length === 0 && d.custom.length === 0) return <span className="text-muted-ink">없음</span>
+  return (
+    <div className="flex flex-wrap gap-1">
+      {d.groups.map((g) => (
+        <Badge key={g.id} title={g.hint}>
+          {g.label}
+        </Badge>
+      ))}
+      {d.custom.length > 0 && <Badge variant="outline">직접 입력 {d.custom.length}</Badge>}
+    </div>
   )
 }

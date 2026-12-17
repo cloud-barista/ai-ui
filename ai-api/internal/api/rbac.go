@@ -113,7 +113,7 @@ func (s *Server) listRoles(w http.ResponseWriter, r *http.Request) {
 			s.rbacErr(w, r, err)
 			return
 		}
-		out = append(out, s.roleView(name, desc[name], perms, false))
+		out = append(out, s.roleView(name, desc[name], perms, true))
 	}
 	s.list(w, r, out, len(out))
 }
