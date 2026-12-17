@@ -20,6 +20,7 @@ import (
 	"ai-api/internal/authz"
 	"ai-api/internal/config"
 	"ai-api/internal/fixtures"
+	"ai-api/internal/keycloak"
 	"ai-api/internal/mock"
 	"ai-api/internal/tumblebug"
 )
@@ -94,6 +95,12 @@ func main() {
 			Mode: authz.ModeJWT, Verifier: verifier, Policy: policy,
 			Public:        []authz.Permission{{Method: "GET", Path: "/v1/status"}},
 			Authenticated: []authz.Permission{{Method: "GET", Path: "/v1/me"}},
+		}
+		srv.Policy = policy
+		if k := cfg.KeycloakAdmin; k.BaseURL != "" {
+			srv.Directory = keycloak.New(k.BaseURL, k.Realm, k.ClientID, k.ClientSecret, cfg.UpstreamTimeout)
+		} else {
+			log.Warn("AIAPI_KEYCLOAK_URL is not set: /v1/rbac answers 501")
 		}
 		log.Info("auth on", "issuer", cfg.AuthIssuer, "permissions", cfg.PermissionsFile)
 	} else {

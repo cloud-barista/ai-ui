@@ -130,6 +130,9 @@ func Load() (Config, error) {
 	default:
 		return c, fmt.Errorf("AIAPI_AUTH_MODE must be off or jwt, got %q", c.AuthMode)
 	}
+	if c.KeycloakAdmin.BaseURL != "" && c.KeycloakAdmin.ClientSecret == "" {
+		return c, fmt.Errorf("AIAPI_KEYCLOAK_URL needs AIAPI_KEYCLOAK_CLIENT_SECRET")
+	}
 	switch v := env("AIAPI_MODE", string(ModeMock)); v {
 	case string(ModeMock):
 		c.Mode, c.Actions = ModeMock, true // simulated, nothing leaves the process

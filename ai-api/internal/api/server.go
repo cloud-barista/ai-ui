@@ -50,6 +50,10 @@ type Server struct {
 	Log     *slog.Logger
 	// Guard checks the caller of every request. Nil means no checks.
 	Guard *authz.Guard
+	// Policy and Directory serve /v1/rbac: the role permissions, and the
+	// Keycloak realm with its users. Nil answers 501 on those routes.
+	Policy    *authz.Policy
+	Directory Directory
 }
 
 type Meta struct {
@@ -58,6 +62,7 @@ type Meta struct {
 	Total   *int   `json:"total,omitempty"`
 	Limit   *int   `json:"limit,omitempty"`
 	Offset  *int   `json:"offset,omitempty"`
+	HasNext *bool  `json:"hasNext,omitempty"`
 }
 
 type APIError struct {
@@ -76,6 +81,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/status", s.status)
 	mux.HandleFunc("GET /v1/me", s.me)
+	s.rbacRoutes(mux)
 
 	mux.HandleFunc("GET /v1/infra/connections", s.connections)
 	mux.HandleFunc("GET /v1/infra/nodes", s.nodes)

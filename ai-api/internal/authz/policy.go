@@ -96,7 +96,7 @@ func (p *Policy) Set(role string, perms []Permission) error {
 	if role == AdminRole {
 		return ErrRoleProtected
 	}
-	if err := validate(role, perms); err != nil {
+	if err := Validate(role, perms); err != nil {
 		return err
 	}
 	return p.change(func(m map[string][]Permission) error {
@@ -138,7 +138,8 @@ func (p *Policy) change(fn func(map[string][]Permission) error) error {
 	return nil
 }
 
-func validate(role string, perms []Permission) error {
+// Validate checks a role name and its permissions before they are stored.
+func Validate(role string, perms []Permission) error {
 	if strings.TrimSpace(role) == "" || len(role) > 64 || strings.ContainsAny(role, " /\\") {
 		return fmt.Errorf("%w: role name must be 1-64 characters without spaces or slashes", ErrInvalid)
 	}
