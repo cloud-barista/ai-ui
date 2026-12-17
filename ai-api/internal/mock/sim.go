@@ -256,8 +256,8 @@ type phase struct {
 	done       int
 }
 
-// run walks the phases AI-App reports (ETRI env test 2026-11-18) and puts
-// the endpoint up at the end.
+// run walks the phases AI-App reports (as seen in the integration test) and
+// puts the endpoint up at the end.
 func (s *Sim) run(id string, req aiapp.NewDeployment, n tumblebug.Node, workKey string) {
 	var phases []phase
 	if req.Type == "inference" {

@@ -10,7 +10,7 @@ const (
 	LayerApp       = "app"
 )
 
-// Layer status values, the same set the mockup uses plus failed and missing.
+// Layer status values, the set the screens use plus failed and missing.
 const (
 	StRunning  = "running"
 	StStarting = "starting"

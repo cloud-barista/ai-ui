@@ -40,8 +40,8 @@ type AI interface {
 	aiapp.Writer
 }
 
-// DefaultImages are the images of the three integration-VM nodes (design
-// decision 10): GPU images with the NVIDIA driver that AI-App deployed onto.
+// DefaultImages are the images of the three integration-VM nodes: GPU images
+// with the NVIDIA driver that AI-App deployed onto.
 var DefaultImages = map[string]string{
 	"aws+us-east-1+g6.2xlarge":              "ami-04d7347cf1033bb39",
 	"azure+eastus+standard_nc40ads_h100_v5": "microsoft-dsvm:ubuntu-hpc:2404:24.04.2026092501",

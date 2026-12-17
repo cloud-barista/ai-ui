@@ -148,8 +148,8 @@ func TestNodeFillsInfraID(t *testing.T) {
 	}
 }
 
-// The failed node CB-Tumblebug 0.13.8 left on 11/30 (GCP us-central1-a
-// stock-out), trimmed: the failure record must come through the adapter.
+// A failed node as CB-Tumblebug 0.13.8 leaves it after a GCP us-central1-a
+// stock-out, trimmed: the failure record must come through the adapter.
 func TestFailedNodeCarriesFailure(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"id":"ai-svc-gcp-01-2","nodeGroupId":"ai-svc-gcp-01","status":"Failed",

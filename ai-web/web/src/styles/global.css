@@ -1822,7 +1822,7 @@ input {
   font-weight: 600;
 }
 
-/* ---------- data source overlay (temporary, for checking mock data) ---------- */
+/* ---------- data source overlay (development aid for mock data) ---------- */
 body.show-src [data-src] {
   position: relative;
 }

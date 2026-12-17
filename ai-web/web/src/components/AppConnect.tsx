@@ -1,7 +1,7 @@
 import type { Endpoint } from '../api/types'
 
 /** How to use the deployed model from the application, after the steps of
- * the ETRI integration test (ai-app docs/test/etri-env-test-2026-11-18.md). */
+ * the integration test (ai-app docs/test/etri-env-test-2026-11-18.md). */
 export default function AppConnect({ modelEp, appEp, keyText }: { modelEp?: Endpoint; appEp?: Endpoint; keyText: string }) {
   if (!modelEp?.url) return <span className="cap">추론 서비스가 떠 있으면 연결 방법을 보여 줍니다.</span>
   const url = modelEp.url

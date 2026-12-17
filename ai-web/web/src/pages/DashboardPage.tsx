@@ -161,7 +161,7 @@ export default function DashboardPage() {
             <span className="kpi-u"> / {vramAll} GB</span>
           </span>
           <Bar pct={vramAll ? (vramRunning / vramAll) * 100 : 0} />
-          <span className="cap">사용률 지표는 미수집 (1차 범위 밖)</span>
+          <span className="cap">사용률 지표는 아직 수집하지 않습니다</span>
         </div>
       </div>
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Model, Service } from '../api/types'
 
 /**
- * Temporary overlay for checking where screen data comes from (mock mode).
+ * Development overlay for checking where screen data comes from (mock mode).
  * real: a response saved from the integration VM (2026-11-26), shown as is.
  * calc: computed by the BFF or the screen from real responses.
  * fake: mock simulation, seed data written for the mock, or a fixed UI value.

@@ -29,7 +29,7 @@ type FitRule struct {
 
 // longContextWithoutLimit is the context length above which a vLLM artifact
 // without --max-model-len is lowered one level: the KV cache for the default
-// maximum length may not fit even when the weights do (etri.md, Ministral on L4).
+// maximum length may not fit even when the weights do (seen with Ministral on L4).
 const longContextWithoutLimit = 32768
 
 // Judge computes the fit:  r = (size + margin) / (gpuMemoryGB × gpuCount).
