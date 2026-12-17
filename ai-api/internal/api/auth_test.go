@@ -42,7 +42,7 @@ func newGuarded(t *testing.T) *httptest.Server {
 		t.Fatal(err)
 	}
 	srv := &api.Server{Infra: sim.Infra(), App: sim.App(), NS: "gpu-vm", Mode: "mock", Actions: true,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Policy: pol,
 		Guard: &authz.Guard{
 			Mode: authz.ModeJWT, Policy: pol,
 			Verifier: tokenVerifier{
