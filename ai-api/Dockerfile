@@ -8,7 +8,8 @@ COPY internal/ ./internal/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ai-api ./cmd/ai-api
 
 FROM alpine:3.22
-RUN apk add --no-cache ca-certificates tzdata wget && adduser -D -H -u 10001 aiapi
+RUN apk add --no-cache ca-certificates tzdata wget && adduser -D -H -u 10001 aiapi \
+ && mkdir /data && chown aiapi /data
 WORKDIR /app
 COPY --from=build /out/ai-api /app/ai-api
 ENV AIAPI_ADDR=:8081 \
