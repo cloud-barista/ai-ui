@@ -36,10 +36,6 @@ cd ai-web && cp -n .env.example .env && make run          # BFF, :8080 (AI-API�
 cd ai-web && make web-install && make web                 # 화면, http://localhost:5173
 ```
 
-## 범위
-
-이번 단계는 포털 화면, BFF, API Facade와 프레임워크별 어댑터까지다. 인증 · 인가(Keycloak)와 API Gateway(APISIX)는 다음 단계다.
-
 ## 라이선스
 
 [Apache License 2.0](LICENSE)
