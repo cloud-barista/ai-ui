@@ -1,0 +1,22 @@
+/*
+ * Tailwind for the screens built with shadcn/ui (the RBAC screens). Only the
+ * theme and the utilities are loaded: no preflight reset, so the older screens
+ * keep their global.css look. The utilities stay outside a cascade layer on
+ * purpose, so that they come after the rules of global.css (button, input).
+ */
+@import 'tailwindcss/theme.css';
+@import 'tailwindcss/utilities.css';
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-muted-ink: var(--muted);
+  --color-line: var(--line);
+  --color-wash: var(--line-2);
+  --color-field: var(--field);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-danger: #b91c1c;
+  --color-danger-wash: #fef2f2;
+  --font-sans: var(--font);
+  --font-mono: var(--mono);
+}

@@ -16,6 +16,7 @@ export interface Meta {
   total?: number
   limit?: number
   offset?: number
+  hasNext?: boolean
 }
 
 export interface GPU {
@@ -234,4 +235,57 @@ export interface CreateServiceRequest {
   appName?: string
   appVersion?: number
   appSecret?: string
+}
+
+// ---- Sign-in and access management (/api/v1/me, /api/v1/rbac/*) ----
+
+export interface Permission {
+  /** Upper-case HTTP method, or * */
+  method: string
+  /** Starts with /v1/; * is one segment, a last ** is the rest */
+  path: string
+}
+
+export interface Me {
+  subject: string
+  username: string
+  roles: string[]
+  permissions: Permission[]
+}
+
+export interface Role {
+  name: string
+  description: string
+  /** The admin role cannot be changed or deleted. */
+  protected: boolean
+  permissionCount: number
+  /** Only in the detail answer. */
+  permissions?: Permission[]
+}
+
+export interface RoleBody {
+  name?: string
+  description?: string
+  permissions?: Permission[]
+}
+
+export interface RbacUser {
+  id: string
+  username: string
+  email?: string
+  firstName?: string
+  lastName?: string
+  enabled: boolean
+  roles: string[]
+}
+
+export interface AuditEvent {
+  /** Unix milliseconds */
+  time: number
+  kind: 'login' | 'admin'
+  type: string
+  userId?: string
+  ipAddress?: string
+  resource?: string
+  error?: string
 }

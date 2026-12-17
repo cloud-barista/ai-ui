@@ -14,6 +14,11 @@ import type {
   Status,
   Task,
   ApiError,
+  AuditEvent,
+  Me,
+  RbacUser,
+  Role,
+  RoleBody,
 } from './types'
 
 /** An error response from the BFF, or a network failure (code NETWORK). */
@@ -53,6 +58,10 @@ async function request<T>(method: string, path: string, body?: unknown, headers?
   } catch {
     throw new BffError(res.status, { code: 'BAD_RESPONSE', message: `백엔드 응답을 읽지 못했습니다 (HTTP ${res.status})` })
   }
+  if (res.status === 401) {
+    // The sign-in is gone (or was never there): sign in again and come back.
+    window.location.assign(`/auth/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+  }
   if (!res.ok || env.error) {
     throw new BffError(res.status, env.error ?? { code: 'HTTP', message: `HTTP ${res.status}` }, env.meta?.traceId)
   }
@@ -89,7 +98,26 @@ async function allModels(p: Omit<ModelParams, 'limit' | 'offset'>) {
   return { data, meta: { ...first.meta, total, limit: data.length, offset: 0 } }
 }
 
+type UserParams = { search?: string; first?: number; max?: number }
+type AuditParams = { kind: 'admin' | 'login'; first?: number; max?: number }
+
+function query(p: Record<string, string | number | undefined>) {
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== '') qs.set(k, String(v))
+  const s = qs.toString()
+  return s ? `?${s}` : ''
+}
+
 export const api = {
+  me: () => get<Me>('/me'),
+  roles: () => get<Role[]>('/rbac/roles'),
+  role: (name: string) => get<Role>(`/rbac/roles/${encodeURIComponent(name)}`),
+  createRole: (body: RoleBody) => request<Role>('POST', '/rbac/roles', body),
+  updateRole: (name: string, body: RoleBody) => request<Role>('PUT', `/rbac/roles/${encodeURIComponent(name)}`, body),
+  deleteRole: (name: string) => request<{ name: string }>('DELETE', `/rbac/roles/${encodeURIComponent(name)}`),
+  rbacUsers: (p: UserParams) => get<RbacUser[]>(`/rbac/users${query(p)}`),
+  setUserRoles: (id: string, roles: string[]) => request<RbacUser>('PUT', `/rbac/users/${encodeURIComponent(id)}/roles`, { roles }),
+  audit: (p: AuditParams) => get<AuditEvent[]>(`/rbac/audit${query(p)}`),
   status: () => get<Status>('/status'),
   connections: (provider?: string) => get<Connection[]>(`/connections${provider ? `?provider=${encodeURIComponent(provider)}` : ''}`),
   specs: () => get<SpecInfo[]>('/catalog/specs'),
@@ -113,6 +141,13 @@ export const api = {
   all: (id: string, action: 'start' | 'stop') => request<Task>('POST', `/services/${encodeURIComponent(id)}/${action}-all`),
   /** Deletes a service the portal made: deployments down, VM terminated and removed. */
   deleteService: (id: string) => request<Task>('DELETE', `/services/${encodeURIComponent(id)}`),
+}
+
+/** Ends the portal session and returns the Keycloak address that ends the single sign-on session too. */
+export async function logout(): Promise<string> {
+  const res = await fetch('/auth/logout', { method: 'POST', headers: { Accept: 'application/json' } })
+  const env = (await res.json()) as { data?: { logoutUrl?: string } }
+  return env.data?.logoutUrl ?? '/'
 }
 
 export function errorText(e: unknown): string {
