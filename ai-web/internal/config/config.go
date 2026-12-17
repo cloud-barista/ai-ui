@@ -33,6 +33,17 @@ type Config struct {
 	// AIAPIURL is AI-API's base address (without /v1).
 	AIAPIURL string
 
+	// Sign-in (BFF_AUTH_MODE=jwt): AuthIssuer is the Keycloak realm address
+	// the browser uses (the "iss" of tokens), AuthDiscoveryURL where the
+	// realm's discovery document is read (may be the in-network address),
+	// AuthClientID the portal client, and PublicURL the address the browser
+	// uses for the portal.
+	AuthMode         string
+	AuthIssuer       string
+	AuthDiscoveryURL string
+	AuthClientID     string
+	PublicURL        string
+
 	// InfraID is the CB-Tumblebug infra new nodes join as node groups.
 	InfraID string
 	// ImagesFile is an optional JSON file {specId: imageId} that adds to or
@@ -84,6 +95,12 @@ func Load() (Config, error) {
 		InfraID:       env("BFF_INFRA_ID", "gpu-vm"),
 		ImagesFile:    env("BFF_IMAGES_FILE", ""),
 		FallbacksFile: env("BFF_FALLBACKS_FILE", ""),
+
+		AuthMode:         env("BFF_AUTH_MODE", "off"),
+		AuthIssuer:       env("BFF_AUTH_ISSUER", ""),
+		AuthDiscoveryURL: env("BFF_AUTH_DISCOVERY_URL", ""),
+		AuthClientID:     env("BFF_AUTH_CLIENT_ID", "portal"),
+		PublicURL:        env("BFF_PUBLIC_URL", ""),
 	}
 	if c.Mode == "live" { // the name before AI-API was split out
 		c.Mode = ModeAPI
@@ -111,6 +128,18 @@ func Load() (Config, error) {
 	case ModeAPI, ModeMock:
 	default:
 		return c, fmt.Errorf("BFF_MODE must be api or mock, got %q", c.Mode)
+	}
+	switch c.AuthMode {
+	case "off":
+	case "jwt":
+		if c.Mode == ModeMock {
+			return c, fmt.Errorf("BFF_AUTH_MODE=jwt needs BFF_MODE=api (the mock mode has no AI-API to check roles)")
+		}
+		if c.AuthIssuer == "" || c.PublicURL == "" {
+			return c, fmt.Errorf("BFF_AUTH_MODE=jwt needs BFF_AUTH_ISSUER and BFF_PUBLIC_URL")
+		}
+	default:
+		return c, fmt.Errorf("BFF_AUTH_MODE must be off or jwt, got %q", c.AuthMode)
 	}
 	return c, nil
 }

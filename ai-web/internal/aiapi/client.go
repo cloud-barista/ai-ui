@@ -53,6 +53,9 @@ type meta struct {
 	Offset *int `json:"offset"`
 }
 
+// ErrForbidden is AI-API refusing the signed-in user's role for a route.
+var ErrForbidden = errors.New("ai-api: the user's roles do not allow this")
+
 // ErrNotEnabled is AI-API refusing a write (AIAPI_MODE=live, reads only).
 var ErrNotEnabled = errors.New("ai-api: state-changing requests are off")
 
@@ -84,6 +87,14 @@ func (c *Client) do(ctx context.Context, timeout time.Duration, method, path str
 	}
 	if id := upstream.TraceID(ctx); id != "" {
 		req.Header.Set("X-Trace-Id", id) // AI-API carries the same trace to the frameworks
+	}
+	// With sign-in on, AI-API gets the user's own token and decides by role.
+	if src := upstream.Bearer(ctx); src != nil {
+		tok, err := src(ctx)
+		if err != nil {
+			return meta{}, err
+		}
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -124,6 +135,10 @@ func apiError(path string, status int, e envelope, notFound error) error {
 		}
 	}
 	switch {
+	case status == http.StatusUnauthorized:
+		return upstream.ErrUnauthenticated
+	case status == http.StatusForbidden:
+		return ErrForbidden
 	case status == http.StatusNotFound || code == "NOT_FOUND":
 		if notFound != nil {
 			return notFound

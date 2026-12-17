@@ -18,6 +18,7 @@ import (
 
 	"ai-web/internal/aiapi"
 	"ai-web/internal/api"
+	"ai-web/internal/auth"
 	"ai-web/internal/config"
 	"ai-web/internal/fixtures"
 	"ai-web/internal/liveexec"
@@ -45,6 +46,8 @@ func main() {
 		log.Error("config", "err", err)
 		os.Exit(2)
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	fit := portal.FitRule{VLLMMarginGiB: cfg.VLLMMarginGiB, OllamaMarginGiB: cfg.OllamaMarginGiB}
 
 	var p *portal.Portal
@@ -85,6 +88,21 @@ func main() {
 	}
 
 	apiSrv := &api.Server{P: p, Log: log}
+	if cfg.Mode == config.ModeAPI {
+		apiSrv.AIAPIURL = cfg.AIAPIURL
+	}
+	if cfg.AuthMode == "jwt" {
+		a, err := auth.New(ctx, auth.Config{Issuer: cfg.AuthIssuer, DiscoveryURL: cfg.AuthDiscoveryURL,
+			ClientID: cfg.AuthClientID, PublicURL: cfg.PublicURL}, log)
+		if err != nil {
+			log.Error("sign-in", "err", err)
+			os.Exit(2)
+		}
+		apiSrv.Auth = a
+		log.Info("sign-in on", "issuer", cfg.AuthIssuer, "client", cfg.AuthClientID, "public", cfg.PublicURL)
+	} else {
+		log.Warn("sign-in off: every visitor can use the portal (set BFF_AUTH_MODE=jwt)")
+	}
 	if cfg.WebDir != "" {
 		if _, err := os.Stat(cfg.WebDir + "/index.html"); err != nil {
 			log.Error("web dir has no index.html", "dir", cfg.WebDir, "err", err)
@@ -101,8 +119,6 @@ func main() {
 			os.Exit(1)
 		}
 	}()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	<-ctx.Done()
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

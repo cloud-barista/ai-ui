@@ -12,7 +12,7 @@ RUN npm run build
 # 2. BFF binary
 FROM golang:1.26-alpine AS bff
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
