@@ -11,7 +11,7 @@ import { FIT_LABEL, cspLabel, fallbackChain, fitBadge } from '../api/labels'
 import type { App, Fit, FitResult, Model, SpecInfo, Step } from '../api/types'
 import { usePoll } from '../api/usePoll'
 
-/** Stacks taken from the 2차 통합 시험 구성; each maps to catalog IDs. */
+/** Stacks verified in the integration test; each maps to catalog IDs. */
 const PRESETS = [
   { label: '임베딩 · RAG 앱 스택', desc: '문서 임베딩 · RAG 앱', provider: 'aws', model: 'qwen3-embedding-0.6b', artifact: 'hf-bf16', runtime: 'vllm', app: 'dify' },
   { label: '멀티모달 채팅 스택', desc: '멀티모달 채팅 (Vision LLM)', provider: 'azure', model: 'qwen3-vl-8b', artifact: 'ollama-gguf', runtime: 'ollama', app: 'open-webui' },
@@ -240,7 +240,7 @@ export default function DeployPage() {
           <h2 id="h-pre" className="sec-t sec-t-sm">
             구성 템플릿으로 시작
           </h2>
-          <span className="cap">2차 통합 시험에서 검증된 스택을 불러와 폼을 채웁니다</span>
+          <span className="cap">통합 시험에서 검증된 스택을 불러와 폼을 채웁니다</span>
         </div>
         <div className="grid3">
           {PRESETS.map((p) => (
@@ -320,7 +320,7 @@ export default function DeployPage() {
                 ))}
               </div>
               {!provider && <span className="cap">CSP를 먼저 고르세요.</span>}
-              <span className="cap">1차에서는 통합 VM에서 검증된 스펙만 보여 줍니다. 전체 스펙 추천(recommendSpec)은 협의 후 연결합니다.</span>
+              <span className="cap">이 프로토타입은 통합 시험 환경에서 검증된 스펙만 보여 줍니다. 전체 스펙 추천(recommendSpec)은 아직 연결하지 않았습니다.</span>
             </div>
           </section>
 

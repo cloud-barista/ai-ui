@@ -184,7 +184,7 @@ export default function ServicePage() {
               setDelText('')
             }}
             disabled={svc.busy || svc.managedBy !== PORTAL}
-            title={svc.managedBy === PORTAL ? 'GPU-VM까지 지웁니다' : `포털이 만든 VM만 삭제할 수 있습니다 (관리: ${svc.managedBy || '표시 없음'}). 담당 기관에 요청하세요`}
+            title={svc.managedBy === PORTAL ? 'GPU-VM까지 지웁니다' : `포털이 만든 VM만 삭제할 수 있습니다 (관리: ${svc.managedBy || '표시 없음'}). 관리 주체에 요청하세요`}
           >
             서비스 삭제
           </button>
@@ -410,7 +410,7 @@ export default function ServicePage() {
           <h2 id="h-conn" className="h2">
             {appEp?.appName ? `${appEp.appName} 연결 방법` : 'Model API 사용 방법'}
           </h2>
-          <span className="cap">2차 통합 시험(ETRI 환경) 절차 기준</span>
+          <span className="cap">통합 시험 절차 기준</span>
         </div>
         <AppConnect modelEp={modelEp} appEp={appEp} keyText={modelEp?.apiKeyMasked ? '위 Endpoint 칸의 API Key (복사)' : '없음'} />
       </section>

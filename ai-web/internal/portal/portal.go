@@ -24,8 +24,9 @@ const ManagedByPortal = "ai-mcmp-portal"
 // only lowercase letters, digits and '-', which GCP labels also accept.
 const LabelServiceName = "aimcmp-service-name"
 
-// Executor performs the actions that change state. Mock mode has one that
-// changes the in-memory world; live mode has none in the first phase.
+// Executor performs the actions that change state: in mock mode one that
+// changes the in-memory world (mockexec), otherwise one that calls AI-API
+// (liveexec).
 type Executor interface {
 	CreateService(ctx context.Context, p *Portal, req CreateRequest, t *Task)
 	LayerAction(ctx context.Context, p *Portal, svc Service, layer, action string, t *Task)
@@ -541,7 +542,7 @@ func (p *Portal) Connections(ctx context.Context, provider string) ([]Connection
 	return out, nil
 }
 
-// Specs lists the GPU specs the portal can offer. The first phase does not
+// Specs lists the GPU specs the portal can offer. This prototype does not
 // call recommendSpec; it offers the specs of the nodes already in the
 // namespace, which are known to work, and the specs with an image (SpecIDs),
 // so deleting the existing nodes does not empty the list.

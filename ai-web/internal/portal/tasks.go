@@ -17,7 +17,7 @@ const (
 	StepFail = "failed"
 
 	// Keys of the creation steps besides the layer keys (vm, app). The
-	// inference layer shows as two steps, as in the mockup: one AI-App
+	// inference layer shows as two steps on the screens: one AI-App
 	// deployment starts the runtime and then loads the model.
 	StepRuntime = "runtime"
 	StepModel   = "model"

@@ -15,7 +15,7 @@ import (
 	"ai-web/internal/upstream"
 )
 
-// DefaultFallbacks follow the VM creation of ETRI's CLI: out of stock, the
+// DefaultFallbacks follow the CB-Tumblebug team's GPU-VM CLI: out of stock, the
 // other zones of the region, then these specs in order. AWS tries the
 // chosen g6.2xlarge first, then the same L4 (g6.4xlarge, g6.xlarge), then
 // A10G (g5.2xlarge), all in us-east-1. GCP keeps g2-standard-8 and goes by
@@ -44,7 +44,7 @@ func (e *Executor) candidates(chosen string) []string {
 }
 
 // MaxVMAttempts bounds the node groups one service creation may try. It is
-// enough for the whole ETRI CLI list: GCP's five regions with three or four
+// enough for the whole CLI list: GCP's five regions with three or four
 // zones each, or AWS's four specs over the zones of us-east-1.
 const MaxVMAttempts = 24
 
@@ -334,7 +334,8 @@ func (e *Executor) tryVM(ctx context.Context, t *portal.Task, r portal.CreateReq
 // dropSecurityGroup removes the security group of a node group that has no
 // node left. CB-Tumblebug keeps it after the nodes go, and a later group of
 // the same name would reuse it, in another region's network where it does
-// not exist (11/30: us-west4). It answers a note for the task when it fails.
+// not exist (seen with GCP us-west4). It answers a note for the task when it
+// fails.
 func (e *Executor) dropSecurityGroup(ctx context.Context, infra, group string) string {
 	if group == "" {
 		return ""

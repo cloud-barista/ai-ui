@@ -33,7 +33,7 @@ type Config struct {
 	// AIAPIURL is AI-API's base address (without /v1).
 	AIAPIURL string
 
-	// InfraID is the CB-Tumblebug infra new nodes join (design decision 10).
+	// InfraID is the CB-Tumblebug infra new nodes join as node groups.
 	InfraID string
 	// ImagesFile is an optional JSON file {specId: imageId} that adds to or
 	// replaces the built-in default images.

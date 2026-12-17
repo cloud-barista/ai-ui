@@ -81,7 +81,7 @@ func TestErrors(t *testing.T) {
 		{"POST", "/api/v1/services/gpu-vm~aws-2/layers/app/start", "", 409, "CONFLICT"},
 		{"POST", "/api/v1/services/gpu-vm~aws-2/layers/disk/start", "", 400, "VALIDATION"},
 		{"GET", "/api/v1/nope", "", 404, "NOT_FOUND"},
-		{"DELETE", "/api/v1/services/gpu-vm~aws-2", "", 403, "FORBIDDEN"}, // ETRI's VM, not the portal's
+		{"DELETE", "/api/v1/services/gpu-vm~aws-2", "", 403, "FORBIDDEN"}, // a VM made outside the portal
 		{"DELETE", "/api/v1/services/gpu-vm~nope", "", 404, "NOT_FOUND"},
 	}
 	for _, c := range cases {

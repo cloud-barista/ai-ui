@@ -1,9 +1,9 @@
 // Package api is the AI-API open API Facade (TM-AI-MCMP-02 4-2, 4-3): the
-// consortium framework APIs behind one OpenAPI 3.0 style, under
+// AI-MCMP framework APIs behind one OpenAPI 3.0 style, under
 // /v1/{domain}/{resource}[/{id}[/{action}]], every answer in the envelope
-// {data, meta, error}. Domains: infra (CB-Tumblebug, ETRI) and app (AI-App,
-// Innogrid). Callers are the portal BFF, and later the CLI, MCP tools and
-// third-party systems. Authentication sits in front (API Gateway), not here.
+// {data, meta, error}. Domains: infra (CB-Tumblebug) and app (AI-App).
+// Callers are the portal BFF, and later the CLI, MCP tools and third-party
+// systems. Authentication sits in front (API Gateway), not here.
 package api
 
 import (

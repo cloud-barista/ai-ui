@@ -188,9 +188,9 @@ func TestRetryNameSkipsAnotherService(t *testing.T) {
 	}
 }
 
-// GCP goes by region in the ETRI CLI's order, us-west4 before the chosen
-// us-central1. On 11/30 us-central1-a was out of L4: once us-west4 is out
-// too, us-central1 is tried, and its other zone after a. (CB-Tumblebug named
+// GCP goes by region in the CLI's order, us-west4 before the chosen
+// us-central1. With us-central1-a out of L4: once us-west4 is out too,
+// us-central1 is tried, and its other zone after a. (CB-Tumblebug named
 // that failed node <group>-2; findNode goes by the node group, not the suffix.)
 func TestGCPOrderLikeTheCLI(t *testing.T) {
 	gcp := "gcp+us-central1+g2-standard-8"
@@ -224,7 +224,7 @@ func TestGCPOrderLikeTheCLI(t *testing.T) {
 	}
 }
 
-// Out of L4 everywhere, as on 11/30: the limit lets the whole CLI list run,
+// Out of L4 everywhere: the limit lets the whole CLI list run,
 // northamerica-northeast2 included, and every try's security group goes.
 func TestGCPWholeListFitsTheLimit(t *testing.T) {
 	e, tb, _ := newExec()

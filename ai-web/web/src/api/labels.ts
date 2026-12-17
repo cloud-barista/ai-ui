@@ -28,7 +28,7 @@ export function fitBadge(f: Fit): BadgeKind {
   return f === 'unknown' ? 'pending' : f
 }
 
-/** AI-App node phases shown as plain words (design doc, 상태 매핑). */
+/** AI-App node phases shown as plain words. */
 export const PHASE_LABEL: Record<string, string> = {
   reviewing: '사전 검토 (생성 가능 여부)',
   terminating: 'VM 종료 대기',
@@ -71,7 +71,7 @@ export function fallbackChain(s: { id: string; fallbacks?: string[] }): string {
     .join(' → ')
 }
 
-/** Tumblebug createdTime has no zone; the design assumes UTC. */
+/** Tumblebug createdTime has no zone; it is read as UTC. */
 export function fmtCreated(t?: string): string {
   if (!t) return '—'
   return t.slice(0, 10)

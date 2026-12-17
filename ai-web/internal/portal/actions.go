@@ -122,7 +122,7 @@ func AppFitsRuntime(app, runtime string) bool {
 	return rs == nil || slices.Contains(rs, runtime)
 }
 
-// CreateSteps are the steps of a service creation, as the mockup shows them:
+// CreateSteps are the steps of a service creation, as the screens show them:
 // the VM through the infra framework (its review included), then the runtime,
 // the model and the application through AI-App. Runtime and model are one
 // AI-App deployment; InferenceProgress splits its phases between them.
@@ -206,8 +206,8 @@ func DeleteSteps(svc Service) []Step {
 }
 
 // DeleteService deletes a service the portal made: its deployments come
-// down and its VM is terminated and removed. A VM another organization made
-// (ETRI's gpu-vm-cli nodes) is refused; ask its owner instead.
+// down and its VM is terminated and removed. A VM made outside the portal
+// (for example by the infra framework's GPU-VM CLI) is refused; ask its owner.
 func (p *Portal) DeleteService(ctx context.Context, id string) (Task, error) {
 	if p.Exec == nil {
 		return Task{}, ErrNotSupported
@@ -221,7 +221,7 @@ func (p *Portal) DeleteService(ctx context.Context, id string) (Task, error) {
 		if owner == "" {
 			owner = "표시 없음"
 		}
-		return Task{}, &ForbiddenError{Msg: "포털이 만든 VM만 삭제할 수 있습니다. 이 VM(관리: " + owner + ")은 담당 기관에 삭제를 요청하세요"}
+		return Task{}, &ForbiddenError{Msg: "포털이 만든 VM만 삭제할 수 있습니다. 이 VM(관리: " + owner + ")은 관리 주체에 삭제를 요청하세요"}
 	}
 	if svc.Busy || p.Tasks.Running(svc.ID) {
 		return Task{}, &ConflictError{Msg: "전환 중인 서비스입니다. 끝난 뒤 다시 시도하세요"}
@@ -340,7 +340,7 @@ func layerSteps(svc Service, layer, action string) []Step {
 		}
 	} else if layer == LayerVM {
 		// Suspending the VM keeps the inference and app deployments; they come
-		// back with the VM (design: VM 중지 = suspend, 배포 레코드 유지).
+		// back with the VM (a VM stop is a suspend; the deployment records stay).
 		if layerStatus(svc, LayerVM) == StRunning {
 			keys = []string{LayerVM}
 		}

@@ -1,7 +1,9 @@
 # AI-MCMP 포털 화면 (web)
 
-멀티클라우드 GPU 위에 AI 서비스(GPU-VM → Runtime → Model → AI-App)를 배포하고 운영하는 포털 화면이다.
-화면은 같은 저장소의 BFF(`../cmd/bff`, `../internal`)가 주는 `/api/v1`만 부르고, CB-Tumblebug · AI-App은 BFF가 부른다.
+> **프로토타입(PoC) 단계**: 이 코드는 [AI-MCMP](https://github.com/cloud-barista/ai-mcmp) 1차년도 프로토타입입니다. 기능 · API · 설정은 바뀔 수 있습니다.
+
+멀티클라우드 GPU 위에 AI 서비스(GPU-VM → Runtime → Model → AI 응용)를 배포하고 운영하는 포털 화면이다.
+화면은 같은 폴더의 BFF(`../cmd/bff`, `../internal`)가 주는 `/api/v1`만 부른다. BFF는 [AI-API](../../ai-api/README.md)를 부르고, [CB-Tumblebug](https://github.com/cloud-barista/cb-tumblebug) · [AI-App](https://github.com/cloud-barista/ai-app)은 AI-API가 부른다.
 
 ## 실행
 
@@ -21,7 +23,7 @@ BFF를 먼저 띄운다(`ai-web/` 폴더에서 `make run`, 설명은 `../docs/bf
 | `/` | 첫 화면 | 로딩 메시지 박스 → 포털 시작 |
 | `/dashboard` | 대시보드 | KPI, 서비스 카드, 인스턴스 목록(VM 기동 · 중지), 최근 작업, CSP 연결 |
 | `/deploy` | AI 서비스 배포 | 구성 템플릿, GPU-VM · Runtime · Model · AI-App 선택(다섯 가지를 다 골라야 배포), VRAM 적합도, 배포 진행 4단계(앱이 없으면 3단계) |
-| `/services/:id?` | 서비스 운영 · 기동 | 계층별 기동 · 중지, GPU 스펙, Endpoint · API Key(가림), 배포 로그 |
+| `/services/:id?` | 서비스 운영 · 기동 | 계층별 기동 · 중지, 서비스 삭제, GPU 스펙, Endpoint · API Key(가림), 배포 로그 |
 
 ## 구조
 

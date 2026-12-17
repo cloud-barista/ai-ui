@@ -165,7 +165,7 @@ func TestCreateServiceMock(t *testing.T) {
 		}
 	}
 	if strings.Join(keys, ",") != "vm,runtime,model,app" {
-		t.Errorf("creation steps should follow the mockup, got %v", keys)
+		t.Errorf("creation steps in the wrong order: %v", keys)
 	}
 	if final.Steps[2].DeploymentID == "" || final.Steps[2].DeploymentID != final.Steps[1].DeploymentID {
 		t.Errorf("runtime and model are one AI-App deployment: %+v", final.Steps[1:3])
@@ -367,7 +367,7 @@ func TestDeleteOnlyPortalVMs(t *testing.T) {
 	ctx := context.Background()
 	var fe *portal.ForbiddenError
 	if _, err := p.DeleteService(ctx, "gpu-vm~aws-2"); !errors.As(err, &fe) || !strings.Contains(fe.Msg, "gpu-vm-cli") {
-		t.Fatalf("ETRI's VM must not be deletable from the portal, got %v", err)
+		t.Fatalf("a VM made outside the portal must not be deletable, got %v", err)
 	}
 	req := portal.CreateRequest{Name: "svc-del", SpecID: "aws+us-east-1+g6.2xlarge", ModelID: "ministral-3-8b", ArtifactID: "hf-fp8", RuntimeID: "vllm"}
 	created, err := p.CreateService(ctx, req, "")
